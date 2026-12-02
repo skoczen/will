@@ -602,7 +602,13 @@ To set your %(name)s:
                         self.pubsub.publish("analysis.start", event.data.original_incoming_event, reference_message=event)
 
                     elif event.type == "analysis.complete":
-                        q = analysis_threads[event.original_incoming_event_hash]
+                        q = analysis_threads.get(event.original_incoming_event_hash)
+                        if q is None:
+                            logging.debug(
+                                "Ignoring analysis.complete for unknown event %s",
+                                event.original_incoming_event_hash,
+                            )
+                            continue
                         q["working_event"].update({"analysis": event.data})
                         q["count"] += 1
                         logging.info("Analysis for %s:  %s/%s" % (event.original_incoming_event_hash, q["count"], num_analysis_threads))
@@ -624,7 +630,13 @@ To set your %(name)s:
                             self.pubsub.publish("generation.start", q["working_event"], reference_message=q["original_incoming_event"])
 
                     elif event.type == "generation.complete":
-                        q = generation_threads[event.original_incoming_event_hash]
+                        q = generation_threads.get(event.original_incoming_event_hash)
+                        if q is None:
+                            logging.debug(
+                                "Ignoring generation.complete for unknown event %s",
+                                event.original_incoming_event_hash,
+                            )
+                            continue
                         if not hasattr(q["working_event"], "generation_options"):
                             q["working_event"].generation_options = []
                         if hasattr(event, "data") and len(event.data) > 0:
@@ -680,9 +692,9 @@ To set your %(name)s:
                             pass
                 else:
                     self.sleep_for_event_loop()
-            # except KeyError:
-            #     pass
-            except:
+            except (KeyboardInterrupt, SystemExit):
+                raise
+            except Exception:
                 logging.exception("Error handling message")
 
     @yappi_profile(return_callback=yappi_aggregate)
