@@ -28,6 +28,15 @@ def unpad(s: bytes) -> bytes:
     return s.rstrip(b'~')
 
 
+def _unpickle_b64(encoded_data):
+    """Decode base64 data and unpickle, falling back to bytes for Python 2."""
+    raw = binascii.a2b_base64(encoded_data)
+    try:
+        return pickle.loads(raw)
+    except UnicodeDecodeError:
+        return pickle.loads(raw, encoding="bytes")
+
+
 class AESEncryption(WillBaseEncryptionBackend):
     'AES encryption backend'
     @staticmethod
@@ -48,18 +57,24 @@ class AESEncryption(WillBaseEncryptionBackend):
     @staticmethod
     def decrypt_from_b64(enc):
         'decrypt b64-encoded data'
+        if isinstance(enc, str):
+            enc = enc.encode("utf-8")
         try:
             if b'/' in enc and enc.index(b'/') == BS:
                 iv = enc[:BS]
                 encrypted_data = enc[BS+1:]
                 cipher = AES.new(key, AES.MODE_CBC, iv)
-                decrypted_data = unpad(cipher.decrypt(binascii.a2b_base64(encrypted_data)))
-            return pickle.loads(binascii.a2b_base64(decrypted_data))
+                decrypted_data = unpad(
+                    cipher.decrypt(binascii.a2b_base64(encrypted_data))
+                )
+                return _unpickle_b64(decrypted_data)
         except (KeyboardInterrupt, SystemExit):
-            pass
+            raise
         except Exception:
-            logging.debug("Error decrypting.  Attempting unencrypted load to ease migration.")
-            return pickle.loads(binascii.a2b_base64(enc))
+            logging.debug(
+                "Error decrypting.  Attempting unencrypted load to ease migration."
+            )
+        return _unpickle_b64(enc)
 
 
 def bootstrap(encryption_settings):
