@@ -75,9 +75,11 @@ def import_settings(quiet=True):
     # If HIPCHAT_SERVER is set, we need to change the USERNAME slightly
     # for XMPP to work.
     if "HIPCHAT_SERVER" in settings:
-        settings["USERNAME"] = "{user}@{host}".\
-            format(user=settings["USERNAME"].split("@")[0],
-                   host=settings["HIPCHAT_SERVER"])
+        if "USERNAME" in settings:
+            settings["USERNAME"] = "{user}@{host}".format(
+                user=settings["USERNAME"].split("@")[0],
+                host=settings["HIPCHAT_SERVER"],
+            )
     else:
         settings["HIPCHAT_SERVER"] = "api.hipchat.com"
 
